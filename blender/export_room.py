@@ -1,4 +1,4 @@
-﻿"""
+"""
 Export the Momo room for the website.
 
     blender -b blender/momo_room_source.blend -P blender/export_room.py
@@ -9,11 +9,11 @@ reverted afterwards, so the source stays unmerged and editable).
 
 What it does:
   1. Makes sure Desk_Screen has 0..1 UVs (the site draws a canvas onto it).
-  2. Merges every Hotspot_* cluster into one multi-material mesh per hotspot and
+  2. Merges every Hotspot_* / Secret_* cluster into one multi-material mesh and
      all remaining static room meshes into Room_Static (fewer draw calls).
-     Char_* parts, Desk_Screen and all empties stay separate â€” the website
+     Char_* parts, Desk_Screen and all empties stay separate - the website
      finds them by name (see src/data/nodes.ts).
-  3. Exports the MomoRoom collection to public/models/room.glb.
+  3. Exports the MomoRoom collection to public/models/room.glb (Draco-compressed).
   4. Verifies every node name the website needs is present.
 """
 import os
@@ -29,8 +29,13 @@ REQUIRED = [
     "Char_ArmL", "Char_ArmR", "Char_FootL", "Char_FootR", "Char_Antenna", "Char_AntennaTip",
     "Char_EarL", "Char_EarR", "Desk_Screen", "Light_Lamp", "Light_Window",
     "Hotspot_About", "Hotspot_Work", "Hotspot_Skills", "Hotspot_Education", "Hotspot_Journey", "Hotspot_Hobbies", "Hotspot_Contact",
+    "Hotspot_Training", "Hotspot_Winter", "Hotspot_MieterPlus",
     "Spot_Home", "Spot_About", "Spot_Work", "Spot_Skills", "Spot_Education", "Spot_Journey", "Spot_Hobbies", "Spot_Contact",
+    "Spot_Training", "Spot_Winter", "Spot_MieterPlus",
+    "Secret_Terminal", "Secret_Duck", "Secret_Mug", "Secret_Spool", "Secret_Globe",
 ]
+# Empties whose children are merged into one mesh each (stay clickable by name).
+GROUPS = ("Hotspot_", "Secret_")
 
 
 def out_path():
@@ -101,22 +106,23 @@ def merge(objs, name, parent_ob, coll):
 
 def merge_room():
     coll = bpy.data.collections[COLLECTION]
-    for hs in [o for o in coll.all_objects if o.name.startswith("Hotspot_")]:
+    for hs in [o for o in coll.all_objects if o.type == "EMPTY" and o.name.startswith(GROUPS)]:
         meshes = [o for o in coll.all_objects
                   if o.type == "MESH" and hs in ancestors(o) and o.name != "Desk_Screen"]
         if meshes:
-            merge(meshes, hs.name.replace("Hotspot_", "HS_") + "_Mesh", hs, coll)
+            short = hs.name.replace("Hotspot_", "HS_").replace("Secret_", "SC_")
+            merge(meshes, short + "_Mesh", hs, coll)
             for o in meshes:
                 bpy.data.objects.remove(o, do_unlink=True)
     static = [o for o in coll.all_objects
               if o.type == "MESH" and not o.name.startswith("Char_") and o.name != "Desk_Screen"
-              and not any(a.name.startswith(("Hotspot_", "Char_")) for a in ancestors(o))]
+              and not any(a.name.startswith((*GROUPS, "Char_")) for a in ancestors(o))]
     if static:
         merge(static, "Room_Static", None, coll)
         for o in static:
             bpy.data.objects.remove(o, do_unlink=True)
     for o in [o for o in coll.all_objects if o.type == "EMPTY" and not o.children
-              and not o.name.startswith(("Hotspot_", "Spot_", "Light_", "Char_"))]:
+              and not o.name.startswith((*GROUPS, "Spot_", "Light_", "Char_"))]:
         bpy.data.objects.remove(o, do_unlink=True)
 
 
@@ -129,6 +135,10 @@ def export(path):
         use_active_collection_with_nested=True, export_apply=True, export_yup=True,
         export_lights=False, export_cameras=False, export_extras=False,
         export_materials="EXPORT", export_animations=False, export_texcoords=True, export_normals=True,
+        # Draco keeps the download small; the site ships the decoder in public/draco/.
+        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
+        export_draco_position_quantization=14, export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=12,
     )
 
 
@@ -138,10 +148,11 @@ def main():
         raise SystemExit(f"Missing objects the website needs: {missing}")
     path = out_path()
     ensure_screen_uvs()
+    parts = sum(1 for o in bpy.data.collections[COLLECTION].all_objects if o.type == "MESH")
     merge_room()
     export(path)
     meshes = sum(1 for o in bpy.data.collections[COLLECTION].all_objects if o.type == "MESH")
-    print(f"[export_room] wrote {path} ({os.path.getsize(path)} bytes, {meshes} mesh objects)")
+    print(f"[export_room] wrote {path} ({os.path.getsize(path)} bytes, {parts} parts -> {meshes} mesh objects)")
     if not bpy.app.background:
         bpy.ops.wm.revert_mainfile()
 

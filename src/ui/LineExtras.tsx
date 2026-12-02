@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { babble } from '../audio/babble';
-import type { ContactLink, GalleryImage, Line, Skill, TimelineCard } from '../data/types';
+import type { ContactLink, GalleryImage, Line, Note, TagGroup, TimelineCard } from '../data/types';
 import { useDialogue } from '../dialogue/dialogueStore';
 import { GAMES } from '../games/registry';
 import { iconFor } from './icons';
@@ -16,8 +16,10 @@ export function LineExtras({ line, shown }: { line: Line; shown: boolean }) {
   switch (line.kind) {
     case 'card':
       return <Card card={line.card} shown={shown} />;
-    case 'skills':
-      return <SkillBars skills={line.skills} shown={shown} />;
+    case 'note':
+      return <NotePanel note={line.note} shown={shown} />;
+    case 'tags':
+      return <Tags groups={line.groups} shown={shown} />;
     case 'contact':
       return <ContactButtons links={line.links} shown={shown} />;
     case 'gallery':
@@ -136,46 +138,54 @@ function Card({ card, shown }: { card: TimelineCard; shown: boolean }) {
   );
 }
 
-function SkillBars({ skills, shown }: { skills: Skill[]; shown: boolean }) {
+/** Info panel: Adrian in his own words, optionally with buttons. */
+function NotePanel({ note, shown }: { note: Note; shown: boolean }) {
   return (
-    <motion.ul
+    <motion.div
+      className="note-panel"
+      initial="hidden"
+      animate={shown ? 'shown' : 'hidden'}
+      variants={reveal}
+      transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+      aria-hidden={!shown}
+    >
+      <p className="note-title">{note.title}</p>
+      <p className="note-body">{note.body}</p>
+      <p className="note-sign" aria-hidden="true">
+        – Adrian
+      </p>
+      {note.links && note.links.length > 0 && (
+        <div className="mt-3">
+          <ContactButtons links={note.links} shown={shown} />
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function Tags({ groups, shown }: { groups: TagGroup[]; shown: boolean }) {
+  return (
+    <motion.div
       className="mt-3 space-y-2.5"
       initial="hidden"
       animate={shown ? 'shown' : 'hidden'}
       variants={reveal}
+      transition={{ staggerChildren: 0.06, delayChildren: 0.05 }}
       aria-hidden={!shown}
     >
-      {skills.map((s, i) => {
-        const level = Math.max(0, Math.min(100, s.level));
-        return (
-          <li key={s.name}>
-            <div className="mb-1 flex items-baseline justify-between gap-3 text-[15px] leading-none">
-              <span className="font-medium text-ink">{s.name}</span>
-              <motion.span
-                className="text-[13px] font-semibold tabular-nums text-ink-muted"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: shown ? 1 : 0 }}
-                transition={{ delay: shown ? 0.5 + i * 0.09 : 0 }}
-              >
-                {level}
-              </motion.span>
-            </div>
-            <div className="h-3.5 overflow-hidden rounded-full border-2 border-ink bg-lilac-50">
-              <motion.div
-                className="skill-fill h-full rounded-full"
-                initial={{ width: '0%' }}
-                animate={{ width: shown ? `${level}%` : '0%' }}
-                transition={{
-                  delay: shown ? 0.15 + i * 0.09 : 0,
-                  duration: shown ? 0.9 : 0.2,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              />
-            </div>
-          </li>
-        );
-      })}
-    </motion.ul>
+      {groups.map((g) => (
+        <div key={g.label}>
+          <p className="mb-1 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">{g.label}</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {g.tags.map((t) => (
+              <motion.li key={t} variants={reveal} className="tag-chip">
+                {t}
+              </motion.li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </motion.div>
   );
 }
 

@@ -14,7 +14,19 @@
  *  - Character is ~1.1 units tall.
  */
 
-export const TOPIC_IDS = ['about', 'journey', 'work', 'skills', 'education', 'hobbies', 'contact'] as const;
+/** Order = tour order and chip order (keys 1–9, 0). */
+export const TOPIC_IDS = [
+  'about',
+  'journey',
+  'training',
+  'education',
+  'mieterplus',
+  'work',
+  'winter',
+  'skills',
+  'hobbies',
+  'contact',
+] as const;
 export type TopicId = (typeof TOPIC_IDS)[number];
 
 export const NODES = {
@@ -62,12 +74,41 @@ export const NODES = {
  */
 export const TOPIC_NODES: Record<TopicId, { hotspot: string; spot: string }> = {
   about: { hotspot: 'Hotspot_About', spot: 'Spot_About' }, // bed + window + photo frame
+  training: { hotspot: 'Hotspot_Training', spot: 'Spot_Training' }, // magenta toolbox + OTDR + wrench
+  mieterplus: { hotspot: 'Hotspot_MieterPlus', spot: 'Spot_MieterPlus' }, // phone in a stand on the desk
+  winter: { hotspot: 'Hotspot_Winter', spot: 'Spot_Winter' }, // snow shovel against the back wall
   journey: { hotspot: 'Hotspot_Journey', spot: 'Spot_Journey' }, // stage spotlight, gamepad, box, switch + rack, traceroute poster
   work: { hotspot: 'Hotspot_Work', spot: 'Spot_Work' }, // desk + monitor + chair + lamp
   skills: { hotspot: 'Hotspot_Skills', spot: 'Spot_Skills' }, // pinboard + dresser with trophies
   education: { hotspot: 'Hotspot_Education', spot: 'Spot_Education' }, // bookshelf
   hobbies: { hotspot: 'Hotspot_Hobbies', spot: 'Spot_Hobbies' }, // beanbag + controller + handheld, football, volleyball, drone
-  contact: { hotspot: 'Hotspot_Contact', spot: 'Spot_Contact' }, // side table + retro phone + paper planes
+  contact: { hotspot: 'Hotspot_Contact', spot: 'Spot_Contact' }, // mailbox + side table + retro phone + paper planes
 };
+
+/**
+ * Easter eggs: an empty each (`Secret_*`) whose children are merged into one
+ * mesh. Clicking one counts it as found; nobody walks there.
+ */
+export const SECRET_IDS = ['terminal', 'duck', 'mug', 'spool', 'globe'] as const;
+export type SecretId = (typeof SECRET_IDS)[number];
+
+export const SECRET_NODES: Record<SecretId, string> = {
+  terminal: 'Secret_Terminal', // beige mini computer on the bookshelf
+  duck: 'Secret_Duck', // rubber duck on the window sill
+  mug: 'Secret_Mug', // coffee mug on the desk
+  spool: 'Secret_Spool', // fibre spool on the cabinet in the memory corner
+  globe: 'Secret_Globe', // snow globe with the Schwebebahn on the dresser
+};
+
+/** Materials the day/night cycle recolours (names from Blender). */
+export const DAYNIGHT_MATERIALS = {
+  sky: 'M_NightSky',
+  moon: 'M_Moon',
+  stars: 'M_StarGlow',
+  fairy: 'M_FairyWarm',
+} as const;
+
+/** Self-hosted Draco decoder (see blender/export_room.py). */
+export const DRACO_PATH = '/draco/';
 
 export const MODEL_URL = '/models/room.glb';

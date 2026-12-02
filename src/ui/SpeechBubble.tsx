@@ -59,8 +59,10 @@ export function AnchoredBubble() {
       last = now;
       if (!bubbleAnchor.visible || size.w === 0) return;
 
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      // The bubble lives inside the room stage (not the window): use its size.
+      const box = el.offsetParent instanceof HTMLElement ? el.offsetParent : document.documentElement;
+      const vw = box.clientWidth;
+      const vh = box.clientHeight;
       const ax = bubbleAnchor.x;
       const ay = bubbleAnchor.y;
       const w = size.w;
@@ -147,7 +149,7 @@ export function AnchoredBubble() {
   return (
     <div
       ref={wrapRef}
-      className="bubble-anchored pointer-events-auto fixed left-0 top-0"
+      className="bubble-anchored pointer-events-auto absolute left-0 top-0"
       style={{ visibility: hasLine ? 'visible' : 'hidden' }}
       data-hint="right"
     >

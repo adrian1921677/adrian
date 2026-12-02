@@ -10,6 +10,8 @@ import type { GameId, Line } from '../data/types';
 export type DialogueMode = 'idle' | 'speaking' | 'waiting' | 'walking' | 'choosing';
 
 export interface DialogueState {
+  /** Which welcome button the visitor pressed. */
+  startMode: 'tour' | 'explore';
   mode: DialogueMode;
   /** Line currently in the speech bubble. */
   line: Line | null;
@@ -21,18 +23,21 @@ export interface DialogueState {
   done: boolean;
   /** Waiting for the visitor to advance (show "weiter" hint). */
   awaiting: boolean;
-  /** Topic being walked through (shows "Andere Frage"). */
+  /** Station being walked through. */
   inTopic: TopicId | null;
-  /** Last free-text question, echoed as a "Du: …" bubble. */
-  userText: { text: string; id: number } | null;
+  /** Index of the current tour station, or null outside the tour. */
+  tour: number | null;
   cvOpen: boolean;
   setCvOpen: (open: boolean) => void;
   /** Game box: closed, the menu, or a running game. */
   games: 'menu' | GameId | null;
   setGames: (games: 'menu' | GameId | null) => void;
+  terminalOpen: boolean;
+  setTerminalOpen: (open: boolean) => void;
 }
 
 export const useDialogue = create<DialogueState>()((set) => ({
+  startMode: 'tour',
   mode: 'idle',
   line: null,
   lineId: 0,
@@ -40,9 +45,11 @@ export const useDialogue = create<DialogueState>()((set) => ({
   done: false,
   awaiting: false,
   inTopic: null,
-  userText: null,
+  tour: null,
   cvOpen: false,
   setCvOpen: (cvOpen) => set({ cvOpen }),
   games: null,
   setGames: (games) => set({ games }),
+  terminalOpen: false,
+  setTerminalOpen: (terminalOpen) => set({ terminalOpen }),
 }));

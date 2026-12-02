@@ -1,22 +1,26 @@
-import { useProgress } from '@react-three/drei';
 import { AnimatePresence, motion } from 'framer-motion';
-import { RotateCw } from 'lucide-react';
+import { Compass, Footprints, RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { babble } from '../audio/babble';
+import { WELCOME } from '../data/content';
+import { useDialogue } from '../dialogue/dialogueStore';
+import { useLoading } from '../state/loading';
 import { useAppStore } from '../state/store';
+import { useMediaQuery } from './useMediaQuery';
 
 const STALL_MS = 15_000;
 
 /**
- * Loading screen → "Reinkommen" gate. Covers the canvas until the visitor
- * enters (which is also the user gesture that unlocks audio).
+ * Loading screen → welcome overlay ("Tour starten" / "Selbst umschauen").
+ * Covers the canvas until the visitor picks one (which is also the user
+ * gesture that unlocks audio).
  */
 export function LoaderGate() {
   const phase = useAppStore((s) => s.phase);
   const sceneReady = useAppStore((s) => s.sceneReady);
-  const progress = useProgress((s) => s.progress);
-  const active = useProgress((s) => s.active);
-  const errorCount = useProgress((s) => s.errors.length);
+  const progress = useLoading((s) => s.progress);
+  const active = useLoading((s) => s.active);
+  const errorCount = useLoading((s) => s.errors);
 
   const loaded = progress >= 100 && !active;
   // Everything downloaded but the scene never reported ready (setup crashed)?
@@ -48,7 +52,7 @@ export function LoaderGate() {
           exit={{ opacity: 0, transition: { duration: 0.7, ease: 'easeOut' } }}
           transition={{ duration: 0.8 }}
         >
-          <div className="flex w-full max-w-[420px] flex-col items-center text-center">
+          <div className="flex w-full max-w-[460px] flex-col items-center text-center">
             <LoaderMomo sad={failed} />
             {failed ? (
               <ErrorPanel />
@@ -90,14 +94,16 @@ function Progress({ pct }: { pct: number }) {
 function Gate() {
   const [entering, setEntering] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const phone = useMediaQuery('(max-width: 767px)');
 
   useEffect(() => {
     btnRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const enter = () => {
+  const enter = (mode: 'tour' | 'explore') => {
     if (entering) return;
     setEntering(true);
+    useDialogue.setState({ startMode: mode });
     // unlock() must start synchronously inside the click.
     babble
       .unlock()
@@ -110,15 +116,37 @@ function Gate() {
 
   return (
     <motion.div
-      className="mt-7 flex flex-col items-center"
-      initial={{ opacity: 0, y: 16, scale: 0.9 }}
+      className="welcome-card mt-6"
+      role="dialog"
+      aria-labelledby="welcome-title"
+      aria-describedby="welcome-text"
+      initial={{ opacity: 0, y: 16, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+      transition={{ type: 'spring', stiffness: 360, damping: 22 }}
     >
-      <button ref={btnRef} type="button" className="gate-btn" onClick={enter} disabled={entering}>
-        Reinkommen <span aria-hidden="true">👋</span>
-      </button>
-      <p className="mt-5 text-[15px] font-light text-[rgba(255,244,230,0.7)]">
+      <h2 id="welcome-title" className="welcome-title">
+        {WELCOME.title}
+      </h2>
+      <p id="welcome-text" className="welcome-text">
+        {WELCOME.text}
+      </p>
+      <div className="welcome-actions">
+        <button ref={btnRef} type="button" className="gate-btn" onClick={() => enter('tour')} disabled={entering}>
+          <Footprints size={20} strokeWidth={2.6} aria-hidden="true" />
+          Tour starten
+          {phone && <span className="gate-badge">empfohlen</span>}
+        </button>
+        <button
+          type="button"
+          className="gate-btn gate-btn--ghost"
+          onClick={() => enter('explore')}
+          disabled={entering}
+        >
+          <Compass size={20} strokeWidth={2.6} aria-hidden="true" />
+          Selbst umschauen
+        </button>
+      </div>
+      <p className="mt-4 text-[14px] font-light text-[rgba(255,244,230,0.65)]">
         am besten mit Ton <span aria-hidden="true">🔊</span>
       </p>
     </motion.div>

@@ -2,19 +2,16 @@ import { babble } from '../audio/babble';
 import {
   ALL_DONE,
   FOLLOW_UPS,
-  GREETING_REPLIES,
   IDLE_HINTS,
-  INTRO,
-  JOKES,
-  NAME_REPLY,
+  INTRO_EXPLORE,
+  INTRO_TOUR,
   POKE_LINES,
   POKE_SPECIAL,
   SWITCH_LINES,
-  THANKS_REPLY,
   TOPICS,
-  UNKNOWN_REPLY,
+  TOUR_DONE,
 } from '../data/content';
-import { TOPIC_IDS, TOPIC_NODES } from '../data/nodes';
+import { NODES, TOPIC_IDS, TOPIC_NODES } from '../data/nodes';
 import type { TopicId } from '../data/nodes';
 import type { Line, Mood, Topic } from '../data/types';
 import { useAppStore } from '../state/store';
@@ -22,11 +19,16 @@ import type { AppState, CharacterAction } from '../state/store';
 import { useDialogue } from './dialogueStore';
 import type { DialogueMode } from './dialogueStore';
 import { isModalOpen } from '../ui/ComicModal';
-import { route } from './router';
 
 /**
  * Dialogue director: owns the conversation flow and tells the scene what to do.
- * Every flow (intro, topic, small talk, poke, hint) runs with its own
+ *
+ * Two ways through the room:
+ *  - Tour: Momo walks every station in order. The tour bar offers
+ *    Zurück / Weiter / Beenden; within a station the bubble advances line by line.
+ *  - Explore: the visitor clicks furniture or a station chip; Momo walks there.
+ *
+ * Every flow (intro, station, tour, poke, hint) runs with its own
  * AbortController; starting a new flow aborts the old one, so no stale
  * timer/await can touch state afterwards.
  */
@@ -39,6 +41,7 @@ const ARRIVAL_TIMEOUT = 12_000;
 const FIRST_CHAR_DELAY = 90;
 
 const TOPIC_BY_ID = new Map<TopicId, Topic>(TOPICS.map((t) => [t.id, t]));
+const TOUR: Topic[] = TOPIC_IDS.map((id) => TOPIC_BY_ID.get(id)).filter((t): t is Topic => !!t);
 
 class Cancelled extends Error {
   constructor() {
@@ -119,7 +122,7 @@ class Director {
           this.selectTopic(s.topicRequest.id);
         }
         if (s.pokeNonce !== prev.pokeNonce) this.poke();
-      })
+      }),
     );
 
     window.addEventListener('keydown', this.onKey);
@@ -163,69 +166,66 @@ class Director {
     }
   };
 
+  /** Click on furniture / a chip. During the tour this jumps the tour there. */
   selectTopic = (id: TopicId) => {
     if (app().phase !== 'running') return;
+    const tour = useDialogue.getState().tour;
+    if (tour !== null) {
+      const i = TOUR.findIndex((t) => t.id === id);
+      if (i >= 0 && i !== tour) this.startTour(i);
+      return;
+    }
     if (this.flow && this.flowTopic === id) return; // already on it
     const topic = TOPIC_BY_ID.get(id);
     if (!topic) {
       warnOnce(`topic-${id}`, `no content for topic "${id}"`);
       return;
     }
-    this.startFlow(id, (signal) => this.topicFlow(topic, signal));
-  };
-
-  /** Free-text question from the ask input. */
-  ask = (raw: string) => {
-    const text = raw.trim().slice(0, 200);
-    if (!text || app().phase !== 'running') return;
-    const prevId = useDialogue.getState().userText?.id ?? 0;
-    ui({ userText: { text, id: prevId + 1 } });
-
-    const r = route(text);
-    if (r.type === 'topic') {
-      this.selectTopic(r.id);
-      return;
-    }
-    const intent = r.type === 'smalltalk' ? r.intent : 'unknown';
-    this.startFlow(null, async (signal) => {
-      ui({ mode: 'choosing' });
-      const opts = { keepMode: true };
-      switch (intent) {
-        case 'greeting':
-          await this.speak(say(this.pick(GREETING_REPLIES), 'happy', 'wave'), signal, opts);
-          break;
-        case 'name':
-          await this.speak({ ...NAME_REPLY, gesture: NAME_REPLY.gesture ?? 'jump' }, signal, opts);
-          break;
-        case 'thanks':
-          await this.speak({ ...THANKS_REPLY, gesture: THANKS_REPLY.gesture ?? 'celebrate' }, signal, opts);
-          break;
-        case 'games':
-          await this.speak(say('Oh ja, zocken! Such dir was aus. 🎮', 'excited', 'celebrate'), signal, opts);
-          useDialogue.getState().setGames('menu');
-          break;
-        case 'joke': {
-          const joke = this.pick(JOKES);
-          await this.speak(say(joke.setup, 'thinking', 'think'), signal, { ...opts, hold: 1400 });
-          await this.speak(say(joke.punchline, 'excited', 'jump'), signal, opts);
-          break;
-        }
-        default:
-          await this.speak({ ...UNKNOWN_REPLY, gesture: UNKNOWN_REPLY.gesture ?? 'shrug' }, signal, opts);
-      }
-      this.enterChoosing();
+    this.startFlow(id, async (signal) => {
+      await this.stationFlow(topic, signal);
+      await this.afterStation(signal);
     });
   };
 
-  /** "Andere Frage": leave the current topic and show the chips again. */
+  /** Start (or jump) the guided tour at station `index`. */
+  startTour = (index = 0) => {
+    if (app().phase !== 'running') return;
+    const from = Math.max(0, Math.min(TOUR.length - 1, index));
+    this.startFlow(TOUR[from].id, async (signal) => {
+      for (let i = from; i < TOUR.length; i++) {
+        this.flowTopic = TOUR[i].id;
+        ui({ tour: i });
+        await this.stationFlow(TOUR[i], signal);
+      }
+      await this.finishTour(signal);
+    });
+  };
+
+  tourNext = () => {
+    const tour = useDialogue.getState().tour;
+    if (tour === null) return;
+    if (tour + 1 >= TOUR.length) {
+      this.startFlow(null, (signal) => this.finishTour(signal));
+    } else this.startTour(tour + 1);
+  };
+
+  tourPrev = () => {
+    const tour = useDialogue.getState().tour;
+    if (tour === null) return;
+    this.startTour(Math.max(0, tour - 1));
+  };
+
+  /** "Beenden" in the tour bar / "Übersicht" in a station: back to exploring. */
   backToChoosing = () => {
-    if (!useDialogue.getState().inTopic) return;
+    const d = useDialogue.getState();
+    if (d.tour === null && !d.inTopic) return;
     this.startFlow(null, async (signal) => {
       const s = app();
       s.setHighlight(null);
       s.setActiveTopic(null);
       s.setFacing('camera');
-      ui({ mode: 'choosing', inTopic: null });
+      s.setFocus('home');
+      ui({ mode: 'choosing', inTopic: null, tour: null });
       await this.speak(say(this.pick(SWITCH_LINES)), signal, { keepMode: true });
       this.enterChoosing();
     });
@@ -234,18 +234,26 @@ class Director {
   // ---------------------------------------------------------------- flows
 
   private intro() {
+    const tour = useDialogue.getState().startMode === 'tour';
     this.startFlow(null, async (signal) => {
-      ui({ mode: 'idle', inTopic: null });
+      ui({ mode: 'idle', inTopic: null, tour: null });
       await this.sleep(INTRO_DELAY, signal);
       app().play('wave');
-      for (let i = 0; i < INTRO.length; i++) {
-        await this.speak(INTRO[i], signal, { wait: i < INTRO.length - 1 });
+      if (tour) {
+        ui({ tour: 0 });
+        for (const line of INTRO_TOUR) await this.speak(line, signal, { hold: 2200 });
+        this.startTour(0);
+        return;
+      }
+      for (let i = 0; i < INTRO_EXPLORE.length; i++) {
+        await this.speak(INTRO_EXPLORE[i], signal, { wait: i < INTRO_EXPLORE.length - 1 });
       }
       this.enterChoosing();
     });
   }
 
-  private async topicFlow(topic: Topic, signal: AbortSignal) {
+  /** Walk to a station and say its lines (each waits for "weiter"). */
+  private async stationFlow(topic: Topic, signal: AbortSignal) {
     const s = app();
     const spot = TOPIC_NODES[topic.id].spot;
     const alreadyThere = s.currentSpot === spot && !s.walking;
@@ -266,7 +274,7 @@ class Director {
     a.setFacing('camera');
     a.setHighlight(topic.id);
     a.play('point');
-    a.setScreenTitle(topic.title);
+    a.setScreenTitle(topic.title.toUpperCase());
     await this.sleep(300, signal);
 
     for (const line of topic.lines) {
@@ -277,7 +285,11 @@ class Director {
     done.markVisited(topic.id);
     done.setHighlight(null);
     done.setActiveTopic(null);
-    this.flowTopic = null; // picking the same topic again restarts it
+  }
+
+  /** Explore mode: follow-up line (or the all-done lines), then the chips. */
+  private async afterStation(signal: AbortSignal) {
+    this.flowTopic = null; // picking the same station again restarts it
     ui({ inTopic: null });
 
     const visited = app().visited;
@@ -296,6 +308,24 @@ class Director {
     this.enterChoosing();
   }
 
+  private async finishTour(signal: AbortSignal) {
+    this.flowTopic = null;
+    this.allDoneShown = true;
+    const s = app();
+    s.setHighlight(null);
+    s.setActiveTopic(null);
+    s.setFocus('home');
+    s.walkTo(NODES.homeSpot);
+    s.setScreenTitle('DANKE!');
+    ui({ tour: null, inTopic: null });
+    for (let i = 0; i < TOUR_DONE.length; i++) {
+      const last = i === TOUR_DONE.length - 1;
+      if (last) ui({ mode: 'choosing' });
+      await this.speak(TOUR_DONE[i], signal, { wait: !last, keepMode: last });
+    }
+    this.enterChoosing();
+  }
+
   private poke() {
     this.pokes++;
     if (this.pokes === 5) this.pokeSpecialPending = true;
@@ -306,9 +336,7 @@ class Director {
 
     const special = this.pokeSpecialPending;
     this.pokeSpecialPending = false;
-    const line = special
-      ? say(POKE_SPECIAL, 'proud', 'celebrate')
-      : say(this.pick(POKE_LINES), 'excited');
+    const line = special ? say(POKE_SPECIAL, 'proud', 'celebrate') : say(this.pick(POKE_LINES), 'excited');
     // A poke during another poke's hold restores the original line, not the poke line.
     const token = { restore: this.poking ? this.poking.restore : useDialogue.getState().line };
 
@@ -345,7 +373,10 @@ class Director {
       .catch((err: unknown) => {
         if (err instanceof Cancelled) return;
         console.error('[director]', err);
-        if (this.flow === ac) this.enterChoosing();
+        if (this.flow === ac) {
+          ui({ tour: null });
+          this.enterChoosing();
+        }
       })
       .finally(() => {
         if (this.flow === ac) {
@@ -558,7 +589,7 @@ class Director {
   private onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const d = useDialogue.getState();
-    if (app().phase !== 'running' || d.cvOpen || d.games || isModalOpen()) return;
+    if (app().phase !== 'running' || d.cvOpen || d.games || d.terminalOpen || isModalOpen()) return;
     this.onInteract();
 
     const target = e.target instanceof HTMLElement ? e.target : null;
@@ -571,8 +602,18 @@ class Director {
       if (!e.repeat) this.advance();
       return;
     }
-    if (/^[1-9]$/.test(e.key) && useDialogue.getState().mode === 'choosing') {
-      const topic = TOPICS[Number(e.key) - 1];
+    if (d.tour !== null) {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.tourNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.tourPrev();
+      }
+      return;
+    }
+    if (/^[0-9]$/.test(e.key) && d.mode === 'choosing') {
+      const topic = TOUR[e.key === '0' ? 9 : Number(e.key) - 1];
       if (topic) {
         e.preventDefault();
         babble.tick();
@@ -599,3 +640,6 @@ class Director {
 }
 
 export const director = new Director();
+
+/** Stations in tour order (for the tour bar). */
+export const TOUR_STOPS = TOUR;

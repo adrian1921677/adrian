@@ -1,16 +1,17 @@
 import { motion } from 'framer-motion';
-import { FileText, Gamepad2, Volume2, VolumeX } from 'lucide-react';
+import { FileText, Footprints, Gamepad2, Search, Volume2, VolumeX } from 'lucide-react';
 import { babble } from '../audio/babble';
-import { TOPIC_IDS } from '../data/nodes';
+import { SECRET_IDS } from '../data/nodes';
+import { director } from '../dialogue/director';
 import { useDialogue } from '../dialogue/dialogueStore';
+import { progressText, useSecrets } from '../state/secrets';
 import { useAppStore } from '../state/store';
-import { NeonWordmark } from './NeonWordmark';
 
 export function TopBar() {
   const muted = useAppStore((s) => s.muted);
-  const visitedCount = useAppStore((s) => s.visited.length);
   const setCvOpen = useDialogue((s) => s.setCvOpen);
   const setGames = useDialogue((s) => s.setGames);
+  const inTour = useDialogue((s) => s.tour !== null);
 
   const toggleSound = () => {
     const next = !muted;
@@ -26,20 +27,23 @@ export function TopBar() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.4 }}
     >
-      <div className="select-none">
-        <h1 className="sr-only">Adrian Abdullahu</h1>
-        <NeonWordmark />
-        <p className="wordmark-sub">
-          Portfolio
-          {visitedCount > 0 && (
-            <span className="opacity-80">
-              {' · '}
-              {visitedCount}/{TOPIC_IDS.length} entdeckt
-            </span>
-          )}
-        </p>
-      </div>
+      <SecretCounter />
       <div className="pointer-events-auto flex gap-2">
+        {!inTour && (
+          <button
+            type="button"
+            className="glass-btn glass-btn--wide"
+            onClick={() => {
+              babble.tick();
+              director.startTour(0);
+            }}
+            title="Tour starten"
+          >
+            <Footprints size={18} strokeWidth={2.4} aria-hidden="true" />
+            <span className="hidden sm:inline">Tour</span>
+            <span className="sr-only sm:hidden">Tour starten</span>
+          </button>
+        )}
         <button
           type="button"
           className="glass-btn"
@@ -79,5 +83,31 @@ export function TopBar() {
         </button>
       </div>
     </motion.header>
+  );
+}
+
+/** "3 von 5 Geheimnissen gefunden" — top left. */
+function SecretCounter() {
+  const found = useSecrets((s) => s.found);
+  const all = found.length >= SECRET_IDS.length;
+  return (
+    <div className={`secret-counter ${all ? 'is-complete' : ''}`} title={progressText(found)}>
+      <Search size={15} strokeWidth={2.6} aria-hidden="true" />
+      <span className="secret-pips" aria-hidden="true">
+        {SECRET_IDS.map((id) => (
+          <span key={id} className={`secret-pip ${found.includes(id) ? 'is-found' : ''}`} />
+        ))}
+      </span>
+      <span className="secret-count">
+        <span className="secret-count-short" aria-hidden="true">
+          {found.length}/{SECRET_IDS.length}
+        </span>
+        <span className="secret-count-long">
+          {found.length} von {SECRET_IDS.length}
+          <span className="hidden sm:inline"> Geheimnissen</span>
+          <span className="sr-only sm:hidden"> Geheimnissen</span> gefunden
+        </span>
+      </span>
+    </div>
   );
 }

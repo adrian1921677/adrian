@@ -1,12 +1,25 @@
 import { Box3, Color, Matrix4, Vector3 } from 'three';
 import type { Material, Mesh, Object3D } from 'three';
-import { NODES, TOPIC_IDS, TOPIC_NODES } from '../data/nodes';
-import type { TopicId } from '../data/nodes';
+import { NODES, SECRET_IDS, SECRET_NODES, TOPIC_IDS, TOPIC_NODES } from '../data/nodes';
+import type { SecretId, TopicId } from '../data/nodes';
 import { capturePart, hasEmissive, warnOnce } from './utils';
 import type { EmissiveSlot, Part } from './utils';
 
 /** Who owns a clickable mesh. */
-export type Owner = TopicId | 'character';
+export type SecretOwner = `secret:${SecretId}`;
+export type Owner = TopicId | 'character' | SecretOwner;
+
+export function secretOf(owner: Owner | undefined): SecretId | null {
+  return owner && owner.startsWith('secret:') ? (owner.slice(7) as SecretId) : null;
+}
+
+export interface SecretRig {
+  id: SecretId;
+  base: Part;
+  center: Vector3;
+  box: Box3;
+  slots: EmissiveSlot[];
+}
 
 export interface CharacterRig {
   root: Part;
@@ -44,6 +57,7 @@ export interface SceneRig {
   character: CharacterRig | null;
   hotspots: HotspotRig[];
   hotspotByTopic: Partial<Record<TopicId, HotspotRig>>;
+  secrets: SecretRig[];
   /** World positions of Spot_* empties, by node name. */
   spots: Map<string, Vector3>;
   /** Camera framing box per topic: hotspot bounds ∪ character standing at its spot. */
@@ -218,6 +232,22 @@ export function getSceneRig(scene: Object3D): SceneRig {
     hotspotNodes.set(node, topic);
   }
 
+  // Secrets (Easter eggs).
+  const secrets: SecretRig[] = [];
+  const secretNodes = new Map<Object3D, SecretId>();
+  for (const id of SECRET_IDS) {
+    const node = findNode(scene, SECRET_NODES[id]);
+    if (!node) {
+      warnOnce(`node:${SECRET_NODES[id]}`, `Secret "${SECRET_NODES[id]}" not found.`);
+      continue;
+    }
+    const slots: EmissiveSlot[] = [];
+    cloneEmissiveMaterials(node, new Set(), slots);
+    const box = new Box3().setFromObject(node);
+    secrets.push({ id, base: capturePart(node), box, center: box.getCenter(new Vector3()), slots });
+    secretNodes.set(node, id);
+  }
+
   // Shadows, ownership and room bounds in one pass.
   const owners = new Map<Object3D, Owner>();
   const roomBox = new Box3();
@@ -233,6 +263,11 @@ export function getSceneRig(scene: Object3D): SceneRig {
       const topic = hotspotNodes.get(p);
       if (topic) {
         owner = topic;
+        break;
+      }
+      const secret = secretNodes.get(p);
+      if (secret) {
+        owner = `secret:${secret}`;
         break;
       }
     }
@@ -274,6 +309,7 @@ export function getSceneRig(scene: Object3D): SceneRig {
     character,
     hotspots,
     hotspotByTopic,
+    secrets,
     spots,
     topicBoxes,
     lamp: worldPos(scene, NODES.lampLight),

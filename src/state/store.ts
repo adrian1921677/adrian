@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { NODES } from '../data/nodes';
-import type { TopicId } from '../data/nodes';
+import type { SecretId, TopicId } from '../data/nodes';
+
+export type HoverTarget = TopicId | 'character' | `secret:${SecretId}` | null;
 
 /**
  * CONTRACT: shared app state.
@@ -45,7 +47,7 @@ export interface AppState {
   // camera / room
   focus: TopicId | 'home';
   highlight: TopicId | null;
-  hovered: TopicId | 'character' | null;
+  hovered: HoverTarget;
   screenTitle: string;
 
   // dialogue
@@ -76,7 +78,7 @@ export interface AppState {
   setSceneReady: () => void;
   arrive: (spot: string) => void;
   setWalking: (walking: boolean) => void;
-  setHovered: (hovered: TopicId | 'character' | null) => void;
+  setHovered: (hovered: HoverTarget) => void;
   requestTopic: (id: TopicId) => void;
   poke: () => void;
 }

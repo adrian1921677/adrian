@@ -7,6 +7,7 @@ import type { TopicId } from '../data/nodes';
 import { useAppStore } from '../state/store';
 import type { SceneRig } from './setup';
 import { damp, dampAngle, dampFactor } from './utils';
+import { prefersReducedMotion } from './perf';
 
 // ---- Tunables ----
 const FOV = 30;
@@ -114,9 +115,12 @@ export default function CameraRig({ rig }: { rig: SceneRig }) {
       topicAz[topic] = HOME_AZ - Math.sign(side) * TOPIC_AZ_SWING * Math.min(1, Math.abs(side) / 1.5);
     }
     const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const reduced = prefersReducedMotion();
     return {
       topicAz,
-      parallax: coarse ? 0 : 1,
+      parallax: coarse || reduced ? 0 : 1,
+      /** prefers-reduced-motion: no camera moves, cut straight to the new view. */
+      reduced,
       aspect: -1,
       focus: null as TopicId | 'home' | null,
       home: makeView(),
@@ -168,7 +172,7 @@ export default function CameraRig({ rig }: { rig: SceneRig }) {
     }
 
     const cur = st.cur;
-    if (!st.init) {
+    if (!st.init || (st.reduced && running)) {
       st.init = true;
       copyView(cur, goal);
     } else {
