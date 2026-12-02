@@ -6,9 +6,13 @@ import {
   GraduationCap,
   Linkedin,
   Mail,
+  Monitor,
   Route,
+  Smartphone,
+  Snowflake,
   Sparkles,
   User,
+  Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -21,9 +25,13 @@ const ICONS: Record<string, LucideIcon> = {
   GraduationCap,
   Linkedin,
   Mail,
+  Monitor,
   Route,
+  Smartphone,
+  Snowflake,
   Sparkles,
   User,
+  Wrench,
 };
 
 export function iconFor(name: string): LucideIcon {

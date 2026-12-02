@@ -1,10 +1,10 @@
 import type { CharacterAction } from '../state/store';
-import type { TopicId } from './nodes';
+import type { SecretId, TopicId } from './nodes';
 
 export type Mood = 'happy' | 'excited' | 'thinking' | 'proud' | 'shy';
 
 export interface TimelineCard {
-  /** e.g. "2021 – heute" */
+  /** e.g. "09/2023 – 11/2026" */
   period: string;
   /** Role / degree */
   title: string;
@@ -13,17 +13,23 @@ export interface TimelineCard {
   bullets?: string[];
 }
 
-export interface Skill {
-  name: string;
-  /** 0–100 */
-  level: number;
-}
-
 export interface ContactLink {
   label: string;
   href: string;
-  /** lucide-react icon name to render, e.g. "Mail", "Linkedin", "Github", "Instagram", "Globe" */
+  /** lucide-react icon name to render, e.g. "Mail", "Linkedin", "Globe" */
   icon: string;
+}
+
+/** Adrian in his own words (first person), shown as a small info panel. */
+export interface Note {
+  title: string;
+  body: string;
+  links?: ContactLink[];
+}
+
+export interface TagGroup {
+  label: string;
+  tags: string[];
 }
 
 interface LineBase {
@@ -44,22 +50,29 @@ export type GameId = 'keepy' | 'fix' | 'memory';
 export type Line =
   | (LineBase & { kind: 'say' })
   | (LineBase & { kind: 'card'; card: TimelineCard })
-  | (LineBase & { kind: 'skills'; skills: Skill[] })
+  | (LineBase & { kind: 'note'; note: Note })
+  | (LineBase & { kind: 'tags'; groups: TagGroup[] })
   | (LineBase & { kind: 'contact'; links: ContactLink[] })
   | (LineBase & { kind: 'gallery'; images: GalleryImage[] })
   | (LineBase & { kind: 'games' });
 
 export interface Topic {
   id: TopicId;
-  /** Full question as shown in the question bubble, e.g. "Was hat Adrian gemacht?" */
-  question: string;
-  /** Short title for the monitor screen / text CV headings */
+  /** Station name on the chips, the tour bar and the text CV. */
   title: string;
+  /** The object in the room that belongs to it, e.g. "Werkzeugkasten". */
+  thing: string;
   /** lucide-react icon name for the chip */
   icon: string;
-  /** Lowercase German/English keywords for free-text routing */
-  keywords: string[];
-  /** Said immediately when picked, before walking over ("Ooh, komm mit!") */
+  /** Said immediately when picked, before walking over ("Komm mit!") */
   reaction: string;
   lines: Line[];
+}
+
+export interface Secret {
+  id: SecretId;
+  /** Where it hides, completing "Eins steckt noch irgendwo …". */
+  where: string;
+  /** Shown in the toast when found. */
+  line: string;
 }

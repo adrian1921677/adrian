@@ -3,12 +3,12 @@ import { Sparkles } from '@react-three/drei';
 import { Vector3 } from 'three';
 import type { Box3 } from 'three';
 
-const DUST_COUNT = 40;
+
 const DUST_COLOR = '#ffd9a8';
 const DUST_SIZE = 3;
 
 /** Warm dust motes floating inside the room volume. */
-export default function Atmosphere({ roomBox }: { roomBox: Box3 }) {
+export default function Atmosphere({ roomBox, count }: { roomBox: Box3; count: number }) {
   const { position, scale } = useMemo(() => {
     const size = roomBox.getSize(new Vector3());
     const c = roomBox.getCenter(new Vector3());
@@ -20,7 +20,7 @@ export default function Atmosphere({ roomBox }: { roomBox: Box3 }) {
 
   return (
     <Sparkles
-      count={DUST_COUNT}
+      count={count}
       position={position}
       scale={scale}
       size={DUST_SIZE}

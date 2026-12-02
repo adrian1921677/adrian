@@ -111,6 +111,7 @@ export function CvModal() {
                         <Icon size={16} strokeWidth={2.4} aria-hidden="true" />
                       </span>
                       {topic.title}
+                      <span className="text-[14px] font-normal text-ink-muted">· {topic.thing}</span>
                     </h3>
                     <div className="mt-3 space-y-3">
                       {topic.lines.map((line, i) => (
@@ -154,24 +155,53 @@ function CvLine({ line }: { line: Line }) {
           </div>
         </div>
       );
-    case 'skills':
+    case 'note':
       return (
         <div>
           {text}
-          <ul className="mt-2 space-y-1.5">
-            {line.skills.map((s) => (
-              <li key={s.name} className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-[15px] text-ink">
-                <span>{s.name}</span>
-                <span className="tabular-nums text-ink-muted">{s.level} / 100</span>
-                <span
-                  className="col-span-2 mt-0.5 block h-2 overflow-hidden rounded-full bg-lilac-50"
-                  aria-hidden="true"
-                >
-                  <span className="skill-fill block h-full rounded-full" style={{ width: `${s.level}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <blockquote className="mt-2 rounded-2xl border-2 border-ink bg-cream px-4 py-3">
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-muted">{line.note.title}</p>
+            <p className="mt-1 text-[16px] leading-relaxed text-ink">„{line.note.body}“</p>
+            <p className="mt-1 text-[14px] text-ink-muted">– Adrian</p>
+            {line.note.links && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {line.note.links.map((l) => {
+                  const Icon = iconFor(l.icon);
+                  const external = !l.href.startsWith('mailto:');
+                  return (
+                    <li key={l.href}>
+                      <a
+                        href={l.href}
+                        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                        className="contact-btn"
+                      >
+                        <Icon size={17} strokeWidth={2.4} aria-hidden="true" />
+                        <span>{l.label}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </blockquote>
+        </div>
+      );
+    case 'tags':
+      return (
+        <div>
+          {text}
+          {line.groups.map((g) => (
+            <div key={g.label} className="mt-2">
+              <p className="text-[13px] font-semibold uppercase tracking-wide text-ink-muted">{g.label}</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {g.tags.map((t) => (
+                  <li key={t} className="tag-chip">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       );
     case 'contact':

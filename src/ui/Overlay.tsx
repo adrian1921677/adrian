@@ -6,14 +6,15 @@ import { useDialogue } from '../dialogue/dialogueStore';
 import { bubbleAnchor } from '../state/signals';
 import { useAppStore } from '../state/store';
 import { GameBox } from '../games/GameBox';
-import { AskInput } from './AskInput';
 import { CvModal } from './CvModal';
 import { uiLayout } from './layout';
 import { QuestionChips } from './QuestionChips';
 import { AnchoredBubble, DockedBubble } from './SpeechBubble';
+import { SecretToast } from './SecretToast';
+import { Terminal } from './Terminal';
 import { TopBar } from './TopBar';
+import { TourBar } from './TourBar';
 import { useMediaQuery } from './useMediaQuery';
-import { UserBubble } from './UserBubble';
 
 /**
  * UI layer above the canvas. The root ignores pointer events so clicks reach
@@ -36,18 +37,18 @@ export function Overlay() {
   }, [running]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 font-kanit">
+    <div className="pointer-events-none absolute inset-0 z-10 font-kanit">
       {running && (
         <>
           <TopBar />
+          <SecretToast />
           {anchored && <AnchoredBubble />}
           <div ref={stackRef} className="bottom-stack">
             <div className="flex w-full max-w-[900px] flex-col items-stretch gap-3">
               {!anchored && <DockedBubble />}
               <LeaveTopic />
-              <UserBubble />
+              <TourBar />
               <QuestionChips />
-              <AskInput />
             </div>
           </div>
         </>
@@ -55,13 +56,14 @@ export function Overlay() {
       <LiveRegion />
       <CvModal />
       <GameBox />
+      <Terminal />
     </div>
   );
 }
 
-/** "Andere Frage": leave the current topic early. */
+/** "Übersicht": leave the current station early (explore mode; the tour has its own bar). */
 function LeaveTopic() {
-  const inTopic = useDialogue((s) => s.inTopic !== null);
+  const inTopic = useDialogue((s) => s.inTopic !== null && s.tour === null);
   return (
     <AnimatePresence>
       {inTopic && (
@@ -75,7 +77,7 @@ function LeaveTopic() {
         >
           <button type="button" className="ghost-btn pointer-events-auto" onClick={director.backToChoosing}>
             <ArrowLeft size={16} strokeWidth={2.6} aria-hidden="true" />
-            Andere Frage
+            Übersicht
           </button>
         </motion.div>
       )}

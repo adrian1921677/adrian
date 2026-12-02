@@ -13,7 +13,7 @@ const hoverTick = (e: PointerEvent) => {
   if (e.pointerType === 'mouse') babble.tick();
 };
 
-/** Question chips — the visitor's side of the conversation. Visible while choosing. */
+/** Station chips (explore mode) — each walks Momo to a piece of furniture. Keys 1–9, 0. */
 export function QuestionChips() {
   const choosing = useDialogue((s) => s.mode === 'choosing');
   const visited = useAppStore((s) => s.visited);
@@ -23,7 +23,7 @@ export function QuestionChips() {
       {choosing && (
         <motion.nav
           key="chips"
-          aria-label="Fragen an Momo"
+          aria-label="Stationen im Zimmer"
           className="chip-row pointer-events-auto"
           exit={{ opacity: 0, y: 12, transition: { duration: 0.18 } }}
         >
@@ -32,7 +32,8 @@ export function QuestionChips() {
               key={t.id}
               index={i}
               id={t.id}
-              question={t.question}
+              title={t.title}
+              thing={t.thing}
               icon={t.icon}
               visited={visited.includes(t.id)}
             />
@@ -46,12 +47,13 @@ export function QuestionChips() {
 interface ChipProps {
   index: number;
   id: TopicId;
-  question: string;
+  title: string;
+  thing: string;
   icon: string;
   visited: boolean;
 }
 
-function Chip({ index, id, question, icon, visited }: ChipProps) {
+function Chip({ index, id, title, thing, icon, visited }: ChipProps) {
   const Icon = iconFor(icon);
   return (
     <motion.div
@@ -70,11 +72,12 @@ function Chip({ index, id, question, icon, visited }: ChipProps) {
             babble.tick();
             director.selectTopic(id);
           }}
-          aria-keyshortcuts={String(index + 1)}
-          aria-label={visited ? `${question} (schon gefragt)` : question}
+          aria-keyshortcuts={String((index + 1) % 10)}
+          aria-label={`${title}: ${thing}${visited ? ' (schon gesehen)' : ''}`}
+          title={thing}
         >
           <Icon size={18} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />
-          <span>{question}</span>
+          <span>{title}</span>
           {visited && (
             <span className="chip-check" aria-hidden="true">
               <Check size={11} strokeWidth={4} />
